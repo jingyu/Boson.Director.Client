@@ -40,7 +40,10 @@ import org.junit.jupiter.api.TestInstance;
 
 import io.bosonnetwork.Id;
 import io.bosonnetwork.crypto.Signature;
+import io.bosonnetwork.cwt.Claim;
+import io.bosonnetwork.cwt.SignedCwt;
 import io.bosonnetwork.director.client.exceptions.DirectorException;
+import io.bosonnetwork.service.AccessScope;
 
 /**
  * Tests of {@link DirectorClient} that need no Director: the checks a call makes before it sends
@@ -104,6 +107,40 @@ public class DirectorClientTests {
 		assertTrue(client.isClosed());
 		assertThrows(IllegalStateException.class, client::getNodeId);
 		assertThrows(IllegalStateException.class, client::getProfile);
+		assertThrows(IllegalStateException.class, client::getAccessToken);
+	}
+
+	@Test
+	void issuesAccessTokensBoundToNodeId() throws Exception {
+		Id nodeId = Id.random();
+		Id userId = Id.of(userKey.publicKey().bytes());
+		Id deviceId = Id.of(deviceKey.publicKey().bytes());
+
+		DirectorClient userClient = builder().nodeId(nodeId).userKey(userKey).build();
+		try {
+			String token = userClient.getAccessToken().get(10, TimeUnit.SECONDS);
+			SignedCwt cwt = SignedCwt.parser().parse(token);
+			assertEquals(userId, cwt.getClaimAsId(Claim.ISSUER.getValue()));
+			assertEquals(userId, cwt.getClaimAsId(Claim.SUBJECT.getValue()));
+			assertEquals(nodeId, cwt.getClaimAsId(Claim.AUDIENCE.getValue()));
+			assertEquals(AccessScope.CLIENT.toString(), cwt.getClaimAsString(Claim.SCOPE.getValue()));
+			assertNull(cwt.getClaimAsId(Claim.CLIENT_ID.getValue()));
+		} finally {
+			userClient.close().get(10, TimeUnit.SECONDS);
+		}
+
+		DirectorClient deviceClient = builder().nodeId(nodeId).userId(userId).deviceKey(deviceKey).build();
+		try {
+			String token = deviceClient.getAccessToken().get(10, TimeUnit.SECONDS);
+			SignedCwt cwt = SignedCwt.parser().parse(token);
+			assertEquals(deviceId, cwt.getClaimAsId(Claim.ISSUER.getValue()));
+			assertEquals(userId, cwt.getClaimAsId(Claim.SUBJECT.getValue()));
+			assertEquals(nodeId, cwt.getClaimAsId(Claim.AUDIENCE.getValue()));
+			assertEquals(AccessScope.CLIENT.toString(), cwt.getClaimAsString(Claim.SCOPE.getValue()));
+			assertEquals(deviceId, cwt.getClaimAsId(Claim.CLIENT_ID.getValue()));
+		} finally {
+			deviceClient.close().get(10, TimeUnit.SECONDS);
+		}
 	}
 
 	@Test

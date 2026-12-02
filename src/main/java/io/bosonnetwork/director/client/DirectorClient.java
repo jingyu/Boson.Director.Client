@@ -302,6 +302,24 @@ public class DirectorClient {
 				.compose(res -> res.json(NodeStatus.class)));
 	}
 
+	/**
+	 * Returns a short-lived client access token signed by this client's identity and bound to the
+	 * super node id.
+	 * <p>
+	 * The returned CWT carries the {@code CLIENT} scope and is accepted by the Director and by
+	 * super-node services that authenticate client tokens against the node id, such as the TURN
+	 * credential service. Tokens are cached and renewed before expiry, and reflect any clock-skew
+	 * correction learned from the Director. If the node id was not configured on the builder, the
+	 * first call looks it up from the Director.
+	 *
+	 * @return a future completing with the encoded bearer token
+	 * @throws IllegalStateException if the client is closed
+	 */
+	public CompletableFuture<String> getAccessToken() {
+		checkOpen();
+		return transport.deliver(tokens.token());
+	}
+
 	private Future<Id> fetchNodeId() {
 		return call(HttpMethod.GET, "/id", null, false)
 				.compose(res -> res.idField("id"));
