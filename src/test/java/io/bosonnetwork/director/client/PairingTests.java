@@ -159,13 +159,10 @@ public class PairingTests {
 	}
 
 	@Test
-	void theFormBeforeIsStillRead() {
-		// Apps from Boson 3.1 show bosonpair:1:<id>:<key>.
+	void theOldPairingCodeIsRejected() {
 		String registrationId = Id.random().toBase58String();
 		String key = Base64.getUrlEncoder().withoutPadding().encodeToString(CryptoBox.KeyPair.random().publicKey().bytes());
-		PairingCode legacy = PairingCode.parse("bosonpair:1:" + registrationId + ":" + key);
-		assertEquals(PairingCode.parse("boson:pair:1:" + registrationId + ":" + key), legacy);
-		assertEquals("boson:pair:1:" + registrationId + ":" + key, legacy.toString());
+		assertThrows(IllegalArgumentException.class, () -> PairingCode.parse("bosonpair:1:" + registrationId + ":" + key));
 	}
 
 	@Test

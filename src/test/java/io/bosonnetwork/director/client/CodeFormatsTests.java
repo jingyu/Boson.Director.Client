@@ -61,17 +61,10 @@ public class CodeFormatsTests {
 	}
 
 	@Test
-	void theJsonFormBeforeIsStillRead() {
+	void theOldJsonCodesAreRejected() {
 		Id nodeId = Id.random();
-		SuperNodeCode withId = SuperNodeCode.parse("{\"url\":\"https://node.example\",\"id\":\"" + nodeId + "\"}").orElseThrow();
-		assertEquals(Optional.of(nodeId), withId.getNodeId());
-		assertEquals("https://node.example", withId.getUrl());
-		assertEquals("boson:supernode:1:" + nodeId + ":https://node.example", withId.toString());
-
-		// The JSON form's id was optional; such a code has no text form of its own.
-		SuperNodeCode withoutId = SuperNodeCode.parse("{\"url\":\"http://10.0.2.2:8080\"}").orElseThrow();
-		assertTrue(withoutId.getNodeId().isEmpty());
-		assertThrows(IllegalStateException.class, withoutId::toString);
+		assertTrue(SuperNodeCode.parse("{\"url\":\"https://node.example\",\"id\":\"" + nodeId + "\"}").isEmpty());
+		assertTrue(SuperNodeCode.parse("{\"url\":\"http://10.0.2.2:8080\"}").isEmpty());
 	}
 
 	@Test

@@ -25,7 +25,6 @@ package io.bosonnetwork.director.client;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.regex.Pattern;
 
 import io.bosonnetwork.crypto.CryptoBox;
@@ -38,8 +37,7 @@ import io.bosonnetwork.utils.BosonString;
  * <p>
  * Its text form is the Boson string {@code boson:pair:1:<registration id>:<key>}: the registration id in
  * Base58, the 32-byte X25519 key in base64url without padding (43 characters). It is the same for every
- * app, so any Boson app can approve a device of any other. {@link #parse(String)} also reads the form
- * before it, {@code bosonpair:1:<registration id>:<key>}, which apps from Boson 3.1 show.
+ * app, so any Boson app can approve a device of any other.
  *
  * @see io.bosonnetwork.utils.BosonString
  * @see DirectorGuest#requestDeviceRegistration(io.bosonnetwork.crypto.Signature.KeyPair, String, String)
@@ -50,9 +48,6 @@ public final class PairingCode {
 	public static final String NAMESPACE = "pair";
 	/** The version of the pairing code this library writes. */
 	public static final int VERSION = 1;
-
-	// The form before the Boson string one, shown by apps from Boson 3.1; read, never written.
-	private static final String LEGACY_PREFIX = "bosonpair:1:";
 
 	private static final Base64.Encoder B64URL = Base64.getUrlEncoder().withoutPadding();
 	private static final Base64.Decoder B64URL_DECODER = Base64.getUrlDecoder();
@@ -73,8 +68,7 @@ public final class PairingCode {
 	}
 
 	/**
-	 * Parses a pairing code from its text form, as scanned or pasted: the Boson string, or the form
-	 * before it.
+	 * Parses a pairing code from its text form, as scanned or pasted.
 	 *
 	 * @param text the text form
 	 * @return the pairing code
@@ -82,26 +76,12 @@ public final class PairingCode {
 	 */
 	public static PairingCode parse(String text) {
 		Objects.requireNonNull(text, "text");
-		String trimmed = text.trim();
-		String registrationId;
-		String key;
-		Optional<BosonString> code = BosonString.parse(trimmed, NAMESPACE, VERSION, 2);
-		if (code.isPresent()) {
-			registrationId = code.get().field(0);
-			key = code.get().field(1);
-		} else if (trimmed.startsWith(LEGACY_PREFIX)) {
-			String[] parts = trimmed.substring(LEGACY_PREFIX.length()).split(":", 2);
-			if (parts.length != 2)
-				throw new IllegalArgumentException("Not a pairing code");
-			registrationId = parts[0];
-			key = parts[1];
-		} else {
-			throw new IllegalArgumentException("Not a pairing code");
-		}
-
+		BosonString code = BosonString.parse(text, NAMESPACE, VERSION, 2)
+				.orElseThrow(() -> new IllegalArgumentException("Not a pairing code"));
+		String key = code.field(1);
 		if (!KEY.matcher(key).matches())
 			throw new IllegalArgumentException("Not a pairing code: malformed key");
-		return new PairingCode(registrationId, B64URL_DECODER.decode(key));
+		return new PairingCode(code.field(0), B64URL_DECODER.decode(key));
 	}
 
 	/**

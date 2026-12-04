@@ -23,14 +23,10 @@
 package io.bosonnetwork.director.client;
 
 import java.net.URI;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-import org.jspecify.annotations.Nullable;
-
 import io.bosonnetwork.Id;
-import io.bosonnetwork.json.Json;
 import io.bosonnetwork.utils.BosonString;
 
 /**
@@ -40,8 +36,7 @@ import io.bosonnetwork.utils.BosonString;
  * <p>
  * Its text form is the Boson string {@code boson:supernode:1:<node id>:<url>}: the node id in Base58, then
  * the Director's http(s) URL, without user info, query or fragment. The URL is the last field, so it may
- * contain {@code :}. {@link #parse(String)} also reads the form before it, the JSON object
- * {@code {"url": ..., "id": ...}} that apps and portals from Boson 3.1 show, whose id is optional.
+ * contain {@code :}.
  *
  * @see io.bosonnetwork.utils.BosonString
  */
@@ -51,10 +46,10 @@ public final class SuperNodeCode {
 	/** The version of the super node code this library writes. */
 	public static final int VERSION = 1;
 
-	private final @Nullable Id nodeId;
+	private final Id nodeId;
 	private final String url;
 
-	private SuperNodeCode(@Nullable Id nodeId, String url) {
+	private SuperNodeCode(Id nodeId, String url) {
 		this.nodeId = nodeId;
 		this.url = url;
 	}
@@ -72,30 +67,19 @@ public final class SuperNodeCode {
 	}
 
 	/**
-	 * Reads a super node code, as scanned or pasted: the Boson string, or the JSON form before it.
+	 * Reads a super node code, as scanned or pasted.
 	 *
 	 * @param text the text
 	 * @return the code, or empty if the text is not one
 	 */
 	public static Optional<SuperNodeCode> parse(String text) {
 		Objects.requireNonNull(text, "text");
-		String trimmed = text.trim();
 		try {
-			Optional<BosonString> code = BosonString.parse(trimmed, NAMESPACE, VERSION, 2);
-			if (code.isPresent())
-				return Optional.of(new SuperNodeCode(Id.ofBase58(code.get().field(0)), checkUrl(code.get().field(1))));
-
-			if (trimmed.startsWith("{")) {
-				Map<String, Object> json = Json.parse(trimmed);
-				if (!(json.get("url") instanceof String url) || url.isBlank())
-					return Optional.empty();
-				Id nodeId = json.get("id") instanceof String id && !id.isBlank() ? Id.of(id.trim()) : null;
-				return Optional.of(new SuperNodeCode(nodeId, checkUrl(url.trim())));
-			}
-		} catch (RuntimeException e) {
-			// Not a well-formed code of either form.
+			return BosonString.parse(text, NAMESPACE, VERSION, 2)
+					.map(code -> of(Id.ofBase58(code.field(0)), code.field(1)));
+		} catch (IllegalArgumentException e) {
+			return Optional.empty();
 		}
-		return Optional.empty();
 	}
 
 	static String checkUrl(String url) {
@@ -114,12 +98,12 @@ public final class SuperNodeCode {
 	}
 
 	/**
-	 * Returns the node's id. A code in the form before the Boson string one may lack it.
+	 * Returns the node's id.
 	 *
-	 * @return the node id, if the code has one
+	 * @return the node id in a non-empty optional
 	 */
 	public Optional<Id> getNodeId() {
-		return Optional.ofNullable(nodeId);
+		return Optional.of(nodeId);
 	}
 
 	/**
@@ -135,18 +119,15 @@ public final class SuperNodeCode {
 	 * Returns the text form of the code, to show or share: {@code boson:supernode:1:<node id>:<url>}.
 	 *
 	 * @return the text form
-	 * @throws IllegalStateException if the code has no node id (read from the form before)
 	 */
 	@Override
 	public String toString() {
-		if (nodeId == null)
-			throw new IllegalStateException("A super node code without a node id has no text form");
 		return BosonString.format(NAMESPACE, VERSION, nodeId.toBase58String(), url);
 	}
 
 	@Override
 	public boolean equals(Object o) {
-		return o instanceof SuperNodeCode that && Objects.equals(nodeId, that.nodeId) && url.equals(that.url);
+		return o instanceof SuperNodeCode that && nodeId.equals(that.nodeId) && url.equals(that.url);
 	}
 
 	@Override

@@ -72,8 +72,8 @@ public class DirectorGuestTests {
 	void authorizeUrl() throws Exception {
 		DirectorGuest auth = auth("https://node.example.com:8443");
 		assertEquals("https://node.example.com:8443/api/v1/auth/oauth/github/authorize" +
-						"?redirect_uri=io.bosonnetwork.photon%3A%2F%2Fauth&scope=client",
-				auth.authorizeUrl("github", "io.bosonnetwork.photon://auth"));
+						"?redirect_uri=app.example%3A%2F%2Fauth&scope=client",
+				auth.authorizeUrl("github", "app.example://auth"));
 		auth.close().get(10, TimeUnit.SECONDS);
 
 		// A Director published under a path prefix keeps it, with or without a trailing slash.
